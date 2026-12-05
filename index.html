@@ -640,7 +640,7 @@
       } catch (e) {}
     }
 
-    // Simpan Biometrik Wajah Siswa (Mode Pendaftaran)
+   // Simpan Biometrik Wajah Siswa (Mode Pendaftaran)
     async function captureAndSaveStudentFace() {
       const video = document.getElementById('face-video');
       const btn = document.getElementById('btn-capture-save');
@@ -687,6 +687,7 @@
 
         playBeep(true);
         stopScanner();
+        btn.innerHTML = '<i class="bi bi-check-circle-fill me-2"></i>Tersimpan ✓';
         statusBox.className = 'alert alert-success small mb-3';
         statusBox.textContent = res.message;
         document.getElementById('reg-success-title').textContent = `Wajah ${regTarget.nama} Berhasil Disimpan!`;
