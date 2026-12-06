@@ -68,15 +68,16 @@
           <span class="navbar-brand-sub">SMA Negeri 4 Siak Hulu</span>
         </div>
       </div>
-     <div class="d-flex align-items-center gap-2">
-     <span id="live-clock" class="badge bg-light text-dark font-monospace py-2 px-2">00:00:00 WIB</span>
-     <button type="button" id="btn-toggle-suara" class="btn btn-sm btn-light text-primary fw-semibold" onclick="toggleSuaraScanner()" title="Aktifkan/Matikan Suara Pengumuman">
-       <i class="bi bi-volume-up-fill me-1"></i>Suara: ON
-     </button>
-     <button id="btn-logout-gh" class="btn btn-sm btn-outline-light d-none" onclick="logoutScanner()">
-       <i class="bi bi-box-arrow-right me-1"></i>Keluar
-     </button>
-   </div>
+      <div class="d-flex align-items-center gap-2">
+        <span id="live-clock" class="badge bg-light text-dark font-monospace py-2 px-2">00:00:00 WIB</span>
+        <button type="button" id="btn-toggle-suara" class="btn btn-sm btn-light text-primary fw-semibold" onclick="toggleSuaraScanner()" title="Aktifkan / Matikan Suara Narator">
+          <i class="bi bi-volume-up-fill me-1"></i>Suara: ON
+        </button>
+        <button id="btn-logout-gh" class="btn btn-sm btn-outline-light d-none" onclick="logoutScanner()">
+          <i class="bi bi-box-arrow-right me-1"></i>Keluar
+        </button>
+      </div>
+    </div>
   </nav>
 
   <div class="container-fluid py-3 px-3 px-md-4">
@@ -211,9 +212,9 @@
             </div>
             <div class="card-body">
               <div id="reg-status-box" class="alert alert-info small mb-3">
-                1. Klik <strong>Mulai Kamera</strong> di samping.<br>
-                2. Posisikan 1 wajah siswa menghadap lurus ke kamera dengan cahaya cukup.<br>
-                3. Setelah bingkai hijau mendeteksi wajah, klik tombol hijau <strong>Pindai & Simpan Wajah</strong>.
+1. Klik <strong>Mulai Kamera</strong> di samping.<br>
+2. Posisikan 1 wajah siswa menghadap lurus ke kamera dengan cahaya cukup.<br>
+3. Setelah bingkai hijau mendeteksi wajah, klik tombol hijau <strong>Pindai & Simpan Wajah</strong>.
               </div>
               <div id="reg-success-actions" class="d-none text-center py-3">
                 <div class="text-success mb-2"><i class="bi bi-patch-check-fill fs-1"></i></div>
@@ -642,7 +643,7 @@
       } catch (e) {}
     }
 
-   // Simpan Biometrik Wajah Siswa (Mode Pendaftaran)
+    // Simpan Biometrik Wajah Siswa (Mode Pendaftaran)
     async function captureAndSaveStudentFace() {
       const video = document.getElementById('face-video');
       const btn = document.getElementById('btn-capture-save');
@@ -702,7 +703,7 @@
       }
     }
 
-  // =========================================================================
+    // =========================================================================
     // FITUR SUARA NARATOR PEREMPUAN PENGUMUMAN BANDARA (CHIME + TTS ID-ID)
     // =========================================================================
     let suaraScannerAktif = true;
