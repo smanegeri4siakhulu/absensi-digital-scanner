@@ -932,6 +932,120 @@
         }).join('') || '<tr><td colspan="6" class="text-center text-muted py-3">Belum ada absensi hari ini</td></tr>';
       } catch (e) {}
     }
+    // =========================================================================
+  // SUARA PENGUMUMAN ABSENSI & KONTROL TOMBOL ON/OFF (GOOGLE APPS SCRIPT)
+  // =========================================================================
+  window.suaraAbsensiAktif = true;
+  let lastAnnouncedKey = '';
+  let recentScanInitialized = false;
+
+  window.toggleSuaraGas = function() {
+    window.suaraAbsensiAktif = !window.suaraAbsensiAktif;
+    const btn = document.getElementById('btn-toggle-suara-gas');
+    if (btn) {
+      if (window.suaraAbsensiAktif) {
+        btn.innerHTML = '<i class="bi bi-volume-up-fill me-1"></i>Suara Pantauan: ON';
+        btn.className = 'btn btn-sm btn-primary fw-semibold px-3 py-1';
+      } else {
+        btn.innerHTML = '<i class="bi bi-volume-mute-fill me-1"></i>Suara Pantauan: OFF';
+        btn.className = 'btn btn-sm btn-outline-secondary fw-semibold px-3 py-1';
+      }
+    }
+
+    if (window.suaraAbsensiAktif) {
+      ucapkanStatusAbsensi('Suara pantauan aktif', '', 'Hadir', '');
+    } else if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+  };
+
+  function ucapkanStatusAbsensi(nama, kelas, status, jamPulang) {
+    if (!window.suaraAbsensiAktif || !('speechSynthesis' in window)) return;
+
+    window.speechSynthesis.cancel();
+
+    const namaBersih = String(nama || '').trim();
+    const kelasBersih = String(kelas || '')
+      .replace(/\./g, ' ')
+      .replace(/\bX\b/g, 'Sepuluh')
+      .replace(/\bXI\b/g, 'Sebelas')
+      .replace(/\bXII\b/g, 'Dua Belas')
+      .trim();
+
+    let kalimat = '';
+    const st = String(status || '').toLowerCase();
+    const pulangAda = jamPulang && jamPulang !== '-' && jamPulang !== '';
+
+    if (pulangAda) {
+      kalimat = `${namaBersih}, kelas ${kelasBersih}, absen pulang berhasil. Hati-hati di jalan.`;
+    } else if (st.includes('terlambat')) {
+      kalimat = `${namaBersih}, kelas ${kelasBersih}, hadir terlambat.`;
+    } else if (kelasBersih) {
+      kalimat = `${namaBersih}, kelas ${kelasBersih}, hadir.`;
+    } else {
+      kalimat = namaBersih;
+    }
+
+    const utterance = new SpeechSynthesisUtterance(kalimat);
+    utterance.lang = 'id-ID';
+    utterance.rate = 0.95;
+    utterance.pitch = 1.08;
+
+    const voices = window.speechSynthesis.getVoices();
+    const indoVoice = voices.find(v =>
+      v.name.toLowerCase().includes('google bahasa indonesia') ||
+      v.name.toLowerCase().includes('gadis') ||
+      v.lang.toLowerCase().includes('id')
+    );
+    if (indoVoice) utterance.voice = indoVoice;
+
+    window.speechSynthesis.speak(utterance);
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    const tbodyScan = document.getElementById('tbody-recent-scans');
+    if (!tbodyScan) return;
+
+    const observer = new MutationObserver(() => {
+      const firstRow = tbodyScan.querySelector('tr');
+      if (!firstRow) return;
+      const cells = firstRow.querySelectorAll('td');
+      if (cells.length < 6) return;
+
+      const nis = cells[0].textContent.trim();
+      const nama = cells[1].textContent.trim();
+      const kelas = cells[2].textContent.trim();
+      const jamDatang = cells[3].textContent.trim();
+      const jamPulang = cells[4].textContent.trim();
+      const status = cells[5].textContent.trim();
+
+      const currentKey = `${nis}|${jamDatang}|${jamPulang}|${status}`;
+
+      if (!recentScanInitialized) {
+        lastAnnouncedKey = currentKey;
+        recentScanInitialized = true;
+        return;
+      }
+
+      if (currentKey !== lastAnnouncedKey && nama) {
+        lastAnnouncedKey = currentKey;
+        ucapkanStatusAbsensi(nama, kelas, status, jamPulang);
+      }
+    });
+
+    observer.observe(tbodyScan, { childList: true, subtree: true });
+
+    setInterval(() => {
+      const secScan = document.getElementById('section-scan_qr');
+      if (secScan && !secScan.classList.contains('d-none') && typeof loadRecentScans === 'function') {
+        loadRecentScans();
+      }
+    }, 4000);
+  });
+
+  if ('speechSynthesis' in window) {
+    window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
+  }
   </script>
 </body>
 </html>
