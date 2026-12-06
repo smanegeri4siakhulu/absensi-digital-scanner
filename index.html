@@ -700,6 +700,81 @@
       }
     }
 
+   // =========================================================================
+    // FITUR SUARA PENGUMUMAN ABSENSI OTOMATIS (SEKETIKA SAAT SCAN BERHASIL)
+    // =========================================================================
+    let suaraScannerAktif = true;
+
+    function toggleSuaraScanner() {
+      suaraScannerAktif = !suaraScannerAktif;
+      const btn = document.getElementById('btn-toggle-suara');
+      if (btn) {
+        btn.innerHTML = suaraScannerAktif
+          ? '<i class="bi bi-volume-up-fill me-1"></i>Suara: ON'
+          : '<i class="bi bi-volume-mute-fill me-1"></i>Suara: OFF';
+        btn.className = suaraScannerAktif
+          ? 'btn btn-sm btn-light text-primary fw-semibold'
+          : 'btn btn-sm btn-outline-light';
+      }
+      if (suaraScannerAktif) {
+        ucapkanPengumumanAbsensi('Suara absensi', '', 'TES', '');
+      } else if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    }
+
+    function ucapkanPengumumanAbsensi(nama, kelas, status, sesi) {
+      if (!suaraScannerAktif || !('speechSynthesis' in window)) return;
+
+      window.speechSynthesis.cancel();
+
+      if (status === 'TES') {
+        const tesUtterance = new SpeechSynthesisUtterance('Suara pengumuman absensi aktif.');
+        tesUtterance.lang = 'id-ID';
+        window.speechSynthesis.speak(tesUtterance);
+        return;
+      }
+
+      const namaBersih = String(nama || '').trim();
+      const kelasBersih = String(kelas || '')
+        .replace(/\./g, ' ')
+        .replace(/\bX\b/g, 'Sepuluh')
+        .replace(/\bXI\b/g, 'Sebelas')
+        .replace(/\bXII\b/g, 'Dua Belas')
+        .trim();
+
+      const st = String(status || '').toUpperCase();
+      const ss = String(sesi || '').toUpperCase();
+      let kalimat = '';
+
+      if (st === 'DUPLIKAT') {
+        kalimat = `${namaBersih}, kelas ${kelasBersih}, sudah melakukan absensi.`;
+      } else if (ss.includes('PULANG') || st.includes('PULANG')) {
+        kalimat = `${namaBersih}, kelas ${kelasBersih}, absen pulang berhasil. Hati-hati di jalan.`;
+      } else if (st.includes('TERLAMBAT')) {
+        kalimat = `${namaBersih}, kelas ${kelasBersih}, hadir terlambat.`;
+      } else if (namaBersih) {
+        kalimat = `${namaBersih}, kelas ${kelasBersih}, hadir.`;
+      } else {
+        kalimat = 'Wajah tidak dikenali.';
+      }
+
+      const utterance = new SpeechSynthesisUtterance(kalimat);
+      utterance.lang = 'id-ID';
+      utterance.rate = 1.0;
+      utterance.pitch = 1.05;
+
+      const voices = window.speechSynthesis.getVoices();
+      const indoVoice = voices.find(v => v.lang.toLowerCase().includes('id'));
+      if (indoVoice) utterance.voice = indoVoice;
+
+      window.speechSynthesis.speak(utterance);
+    }
+
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
+    }
+
     function playBeep(ok) {
       try {
         const ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -725,6 +800,17 @@
 
         playBeep(res.success);
         renderResult(res);
+
+        // Ucapkan pengumuman suara seketika berdasarkan respons server
+        if (res && res.siswa) {
+          ucapkanPengumumanAbsensi(
+            res.siswa.Nama_Lengkap,
+            res.siswa.Nama_Kelas,
+            res.status,
+            res.sesi
+          );
+        }
+
         fetchRecentScans();
       } catch (err) {
         alert('Gagal mencatat absensi ke server: ' + err.message);
