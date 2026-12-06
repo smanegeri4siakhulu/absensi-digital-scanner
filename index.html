@@ -831,6 +831,18 @@
       window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
     }
 
+    function playBeep(ok) {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        osc.type = ok ? 'sine' : 'sawtooth';
+        osc.frequency.setValueAtTime(ok ? 880 : 220, ctx.currentTime);
+        osc.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + (ok ? 0.16 : 0.35));
+      } catch (e) {}
+    }
+
     async function submitAttendance(siswaId, similarity) {
       isProcessing = true;
       try {
@@ -842,17 +854,18 @@
           modeSesi: document.getElementById('scan-mode-sesi').value
         });
 
-        playBeep(res.success);
         renderResult(res);
 
-        // Ucapkan pengumuman suara seketika berdasarkan respons server
-        if (res && res.siswa) {
+        // Jika suara aktif, mainkan lonceng bandara + narator perempuan; jika OFF, pakai beep standar
+        if (suaraScannerAktif && res && res.siswa) {
           ucapkanPengumumanAbsensi(
             res.siswa.Nama_Lengkap,
             res.siswa.Nama_Kelas,
             res.status,
             res.sesi
           );
+        } else {
+          playBeep(res.success);
         }
 
         fetchRecentScans();
