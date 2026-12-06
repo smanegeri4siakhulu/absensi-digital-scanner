@@ -700,8 +700,8 @@
       }
     }
 
-   // =========================================================================
-    // FITUR SUARA PENGUMUMAN ABSENSI OTOMATIS (SEKETIKA SAAT SCAN BERHASIL)
+  // =========================================================================
+    // FITUR SUARA NARATOR PEREMPUAN PENGUMUMAN BANDARA (CHIME + TTS ID-ID)
     // =========================================================================
     let suaraScannerAktif = true;
 
@@ -717,23 +717,75 @@
           : 'btn btn-sm btn-outline-light';
       }
       if (suaraScannerAktif) {
-        ucapkanPengumumanAbsensi('Suara absensi', '', 'TES', '');
+        ucapkanPengumumanAbsensi('Perhatian', '', 'TES', '');
       } else if ('speechSynthesis' in window) {
         window.speechSynthesis.cancel();
       }
     }
 
-    function ucapkanPengumumanAbsensi(nama, kelas, status, sesi) {
+    // Lonceng pengumuman bandara 3 nada lembut (Ding - Dong - Ding)
+    function playAirportChime() {
+      return new Promise(resolve => {
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          const ctx = new AudioCtx();
+          const notes = [
+            { freq: 587.33, start: 0.00, dur: 0.35 }, // D5
+            { freq: 440.00, start: 0.28, dur: 0.35 }, // A4
+            { freq: 659.25, start: 0.56, dur: 0.55 }  // E5
+          ];
+
+          notes.forEach(n => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(n.freq, ctx.currentTime + n.start);
+
+            gain.gain.setValueAtTime(0.001, ctx.currentTime + n.start);
+            gain.gain.exponentialRampToValueAtTime(0.22, ctx.currentTime + n.start + 0.03);
+            gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + n.start + n.dur);
+
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(ctx.currentTime + n.start);
+            osc.stop(ctx.currentTime + n.start + n.dur);
+          });
+
+          setTimeout(resolve, 950);
+        } catch (e) {
+          resolve();
+        }
+      });
+    }
+
+    // Pilih suara perempuan Bahasa Indonesia terbaik yang tersedia di browser/OS
+    function getFemaleIndonesianVoice() {
+      const voices = window.speechSynthesis.getVoices();
+      const idVoices = voices.filter(v =>
+        v.lang.toLowerCase().includes('id') || v.name.toLowerCase().includes('indonesia')
+      );
+
+      if (!idVoices.length) return null;
+
+      // Prioritas suara perempuan narator (Google Bahasa Indonesia / Microsoft Gadis / Damayanti)
+      const preferredKeywords = ['google bahasa indonesia', 'gadis', 'damayanti', 'female', 'perempuan', 'woman'];
+      for (const kw of preferredKeywords) {
+        const match = idVoices.find(v => v.name.toLowerCase().includes(kw));
+        if (match) return match;
+      }
+
+      // Hindari suara laki-laki (misal: Ardi) jika ada pilihan lain
+      const nonMale = idVoices.find(v => !v.name.toLowerCase().includes('ardi') && !v.name.toLowerCase().includes('male'));
+      return nonMale || idVoices[0];
+    }
+
+    async function ucapkanPengumumanAbsensi(nama, kelas, status, sesi) {
       if (!suaraScannerAktif || !('speechSynthesis' in window)) return;
 
       window.speechSynthesis.cancel();
 
-      if (status === 'TES') {
-        const tesUtterance = new SpeechSynthesisUtterance('Suara pengumuman absensi aktif.');
-        tesUtterance.lang = 'id-ID';
-        window.speechSynthesis.speak(tesUtterance);
-        return;
-      }
+      // Mainkan lonceng khas bandara sebelum narator perempuan berbicara
+      await playAirportChime();
 
       const namaBersih = String(nama || '').trim();
       const kelasBersih = String(kelas || '')
@@ -747,44 +799,36 @@
       const ss = String(sesi || '').toUpperCase();
       let kalimat = '';
 
-      if (st === 'DUPLIKAT') {
-        kalimat = `${namaBersih}, kelas ${kelasBersih}, sudah melakukan absensi.`;
+      if (st === 'TES') {
+        kalimat = 'Perhatian. Sistem informasi kehadiran siswa SMA Negeri Empat Siak Hulu, siap digunakan.';
+      } else if (st === 'DUPLIKAT') {
+        kalimat = `Informasi kehadiran. ${namaBersih}, kelas ${kelasBersih}, telah tercatat sebelumnya. Terima kasih.`;
       } else if (ss.includes('PULANG') || st.includes('PULANG')) {
-        kalimat = `${namaBersih}, kelas ${kelasBersih}, absen pulang berhasil. Hati-hati di jalan.`;
+        kalimat = `Perhatian. ${namaBersih}, kelas ${kelasBersih}, presensi pulang telah tercatat. Selamat jalan, dan hati-hati di perjalanan.`;
       } else if (st.includes('TERLAMBAT')) {
-        kalimat = `${namaBersih}, kelas ${kelasBersih}, hadir terlambat.`;
+        kalimat = `Perhatian. ${namaBersih}, kelas ${kelasBersih}, hadir terlambat. Silakan segera menuju ruang kelas.`;
       } else if (namaBersih) {
-        kalimat = `${namaBersih}, kelas ${kelasBersih}, hadir.`;
+        kalimat = `${namaBersih}, kelas ${kelasBersih}, hadir. Selamat mengikuti kegiatan belajar.`;
       } else {
-        kalimat = 'Wajah tidak dikenali.';
+        kalimat = 'Mohon maaf, wajah belum dikenali. Silakan ulangi pemindaian.';
       }
 
       const utterance = new SpeechSynthesisUtterance(kalimat);
       utterance.lang = 'id-ID';
-      utterance.rate = 1.0;
-      utterance.pitch = 1.05;
+      utterance.rate = 0.93;  // Tempo tenang & jelas khas narator bandara
+      utterance.pitch = 1.08; // Nada suara perempuan lembut & jernih
+      utterance.volume = 1.0;
 
-      const voices = window.speechSynthesis.getVoices();
-      const indoVoice = voices.find(v => v.lang.toLowerCase().includes('id'));
-      if (indoVoice) utterance.voice = indoVoice;
+      const femaleVoice = getFemaleIndonesianVoice();
+      if (femaleVoice) {
+        utterance.voice = femaleVoice;
+      }
 
       window.speechSynthesis.speak(utterance);
     }
 
     if ('speechSynthesis' in window) {
       window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
-    }
-
-    function playBeep(ok) {
-      try {
-        const ctx = new (window.AudioContext || window.webkitAudioContext)();
-        const osc = ctx.createOscillator();
-        osc.type = ok ? 'sine' : 'sawtooth';
-        osc.frequency.setValueAtTime(ok ? 880 : 220, ctx.currentTime);
-        osc.connect(ctx.destination);
-        osc.start();
-        osc.stop(ctx.currentTime + (ok ? 0.16 : 0.35));
-      } catch (e) {}
     }
 
     async function submitAttendance(siswaId, similarity) {
