@@ -70,7 +70,7 @@
       </div>
       <div class="d-flex align-items-center gap-2">
         <span id="live-clock" class="badge bg-light text-dark font-monospace py-2 px-2">00:00:00 WIB</span>
-        <button type="button" id="btn-toggle-suara" class="btn btn-sm btn-light text-primary fw-semibold" onclick="toggleSuaraScanner()" title="Aktifkan / Matikan Suara Narator">
+        <button type="button" id="btn-toggle-suara" class="btn btn-sm btn-light text-primary fw-semibold" onclick="toggleSuaraScanner()" title="Aktifkan / Matikan Suara">
           <i class="bi bi-volume-up-fill me-1"></i>Suara: ON
         </button>
         <button id="btn-logout-gh" class="btn btn-sm btn-outline-light d-none" onclick="logoutScanner()">
@@ -82,7 +82,7 @@
 
   <div class="container-fluid py-3 px-3 px-md-4">
 
-    <!-- 1. PANEL LOGIN MANDIRI (TAMPIL JIKA BELUM ADA SESI AKTIF) -->
+    <!-- 1. PANEL LOGIN MANDIRI -->
     <div id="gh-login-box" class="row justify-content-center my-4">
       <div class="col-12 col-sm-8 col-md-5 col-lg-4">
         <div class="card border-0 shadow-sm rounded-4">
@@ -205,16 +205,16 @@
 
         <!-- KOLOM KANAN: HASIL SCAN / PANDUAN PENDAFTARAN -->
         <div class="col-lg-6">
-          <!-- PANEL KHUSUS PANDUAN PENDAFTARAN (SAAT MODE REGISTER) -->
+          <!-- PANEL KHUSUS PANDUAN PENDAFTARAN -->
           <div id="panel-register-guide" class="card border-0 shadow-sm h-100 d-none">
             <div class="card-header bg-white py-2 fw-bold small text-uppercase text-muted">
               Panduan & Status Pendaftaran Wajah
             </div>
             <div class="card-body">
               <div id="reg-status-box" class="alert alert-info small mb-3">
-1. Klik <strong>Mulai Kamera</strong> di samping.<br>
-2. Posisikan 1 wajah siswa menghadap lurus ke kamera dengan cahaya cukup.<br>
-3. Setelah bingkai hijau mendeteksi wajah, klik tombol hijau <strong>Pindai & Simpan Wajah</strong>.
+                1. Klik <strong>Mulai Kamera</strong> di samping.<br>
+                2. Posisikan 1 wajah siswa menghadap lurus ke kamera dengan cahaya cukup.<br>
+                3. Setelah bingkai hijau mendeteksi wajah, klik tombol hijau <strong>Pindai & Simpan Wajah</strong>.
               </div>
               <div id="reg-success-actions" class="d-none text-center py-3">
                 <div class="text-success mb-2"><i class="bi bi-patch-check-fill fs-1"></i></div>
@@ -228,7 +228,7 @@
             </div>
           </div>
 
-          <!-- PANEL KHUSUS ABSENSI HARIAN (SAAT MODE ATTENDANCE) -->
+          <!-- PANEL KHUSUS ABSENSI HARIAN -->
           <div id="panel-attendance-right">
             <div class="card border-0 shadow-sm mb-3">
               <div class="card-header bg-white py-2 fw-bold small text-uppercase text-muted">
@@ -280,11 +280,10 @@
   </div>
 
   <script>
-    // URL Web App (/exec) Google Apps Script SMA Negeri 4 Siak Hulu
     const GAS_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbwJS_SztKrtXW-60z_Gx1BcfL8jv3ohZ0wBSG47xUDmK5wXnesv6LTjp-UvxNmg7nBcuQ/exec";
     const MODEL_URL = "https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.14/model/";
 
-    let appMode = "attendance"; // "attendance" atau "register"
+    let appMode = "attendance";
     let regTarget = { siswaId: "", nisn: "", nama: "", kelas: "" };
 
     let activeStream = null;
@@ -643,7 +642,6 @@
       } catch (e) {}
     }
 
-    // Simpan Biometrik Wajah Siswa (Mode Pendaftaran)
     async function captureAndSaveStudentFace() {
       const video = document.getElementById('face-video');
       const btn = document.getElementById('btn-capture-save');
@@ -704,7 +702,9 @@
     }
 
     // =========================================================================
-    // FITUR SUARA NARATOR PEREMPUAN PENGUMUMAN BANDARA (CHIME + TTS ID-ID)
+    // SUARA ABSEN RINGKAS:
+    // - MASUK  : "[Nama Siswa] hadir" (Contoh: "Rezki hadir")
+    // - PULANG : "Absensi sukses"
     // =========================================================================
     let suaraScannerAktif = true;
 
@@ -720,106 +720,56 @@
           : 'btn btn-sm btn-outline-light';
       }
       if (suaraScannerAktif) {
-        ucapkanPengumumanAbsensi('Perhatian', '', 'TES', '');
+        ucapkanPengumumanAbsensi('Suara aktif', '', 'TES', '');
       } else if ('speechSynthesis' in window) {
         window.speechSynthesis.cancel();
       }
     }
 
-    // Lonceng pengumuman bandara 3 nada lembut (Ding - Dong - Ding)
-    function playAirportChime() {
-      return new Promise(resolve => {
-        try {
-          const AudioCtx = window.AudioContext || window.webkitAudioContext;
-          const ctx = new AudioCtx();
-          const notes = [
-            { freq: 587.33, start: 0.00, dur: 0.35 }, // D5
-            { freq: 440.00, start: 0.28, dur: 0.35 }, // A4
-            { freq: 659.25, start: 0.56, dur: 0.55 }  // E5
-          ];
-
-          notes.forEach(n => {
-            const osc = ctx.createOscillator();
-            const gain = ctx.createGain();
-            osc.type = 'sine';
-            osc.frequency.setValueAtTime(n.freq, ctx.currentTime + n.start);
-
-            gain.gain.setValueAtTime(0.001, ctx.currentTime + n.start);
-            gain.gain.exponentialRampToValueAtTime(0.22, ctx.currentTime + n.start + 0.03);
-            gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + n.start + n.dur);
-
-            osc.connect(gain);
-            gain.connect(ctx.destination);
-            osc.start(ctx.currentTime + n.start);
-            osc.stop(ctx.currentTime + n.start + n.dur);
-          });
-
-          setTimeout(resolve, 950);
-        } catch (e) {
-          resolve();
-        }
-      });
-    }
-
-    // Pilih suara perempuan Bahasa Indonesia terbaik yang tersedia di browser/OS
     function getFemaleIndonesianVoice() {
       const voices = window.speechSynthesis.getVoices();
       const idVoices = voices.filter(v =>
         v.lang.toLowerCase().includes('id') || v.name.toLowerCase().includes('indonesia')
       );
-
       if (!idVoices.length) return null;
 
-      // Prioritas suara perempuan narator (Google Bahasa Indonesia / Microsoft Gadis / Damayanti)
       const preferredKeywords = ['google bahasa indonesia', 'gadis', 'damayanti', 'female', 'perempuan', 'woman'];
       for (const kw of preferredKeywords) {
         const match = idVoices.find(v => v.name.toLowerCase().includes(kw));
         if (match) return match;
       }
-
-      // Hindari suara laki-laki (misal: Ardi) jika ada pilihan lain
       const nonMale = idVoices.find(v => !v.name.toLowerCase().includes('ardi') && !v.name.toLowerCase().includes('male'));
       return nonMale || idVoices[0];
     }
 
-    async function ucapkanPengumumanAbsensi(nama, kelas, status, sesi) {
+    function ucapkanPengumumanAbsensi(nama, kelas, status, sesi) {
       if (!suaraScannerAktif || !('speechSynthesis' in window)) return;
 
       window.speechSynthesis.cancel();
 
-      // Mainkan lonceng khas bandara sebelum narator perempuan berbicara
-      await playAirportChime();
-
       const namaBersih = String(nama || '').trim();
-      const kelasBersih = String(kelas || '')
-        .replace(/\./g, ' ')
-        .replace(/\bX\b/g, 'Sepuluh')
-        .replace(/\bXI\b/g, 'Sebelas')
-        .replace(/\bXII\b/g, 'Dua Belas')
-        .trim();
-
       const st = String(status || '').toUpperCase();
       const ss = String(sesi || '').toUpperCase();
       let kalimat = '';
 
       if (st === 'TES') {
-        kalimat = 'Perhatian. Sistem informasi kehadiran siswa SMA Negeri Empat Siak Hulu, siap digunakan.';
+        kalimat = 'Suara aktif';
       } else if (st === 'DUPLIKAT') {
-        kalimat = `Informasi kehadiran. ${namaBersih}, kelas ${kelasBersih}, telah tercatat sebelumnya. Terima kasih.`;
+        playBeep(false);
+        return;
       } else if (ss.includes('PULANG') || st.includes('PULANG')) {
-        kalimat = `Perhatian. ${namaBersih}, kelas ${kelasBersih}, presensi pulang telah tercatat. Selamat jalan, dan hati-hati di perjalanan.`;
-      } else if (st.includes('TERLAMBAT')) {
-        kalimat = `Perhatian. ${namaBersih}, kelas ${kelasBersih}, hadir terlambat. Silakan segera menuju ruang kelas.`;
+        kalimat = 'Absensi sukses';
       } else if (namaBersih) {
-        kalimat = `${namaBersih}, kelas ${kelasBersih}, hadir. Selamat mengikuti kegiatan belajar.`;
+        kalimat = `${namaBersih} hadir`;
       } else {
-        kalimat = 'Mohon maaf, wajah belum dikenali. Silakan ulangi pemindaian.';
+        playBeep(false);
+        return;
       }
 
       const utterance = new SpeechSynthesisUtterance(kalimat);
       utterance.lang = 'id-ID';
-      utterance.rate = 0.93;  // Tempo tenang & jelas khas narator bandara
-      utterance.pitch = 1.08; // Nada suara perempuan lembut & jernih
+      utterance.rate = 1.02;
+      utterance.pitch = 1.06;
       utterance.volume = 1.0;
 
       const femaleVoice = getFemaleIndonesianVoice();
@@ -859,7 +809,6 @@
 
         renderResult(res);
 
-        // Jika suara aktif, mainkan lonceng bandara + narator perempuan; jika OFF, pakai beep standar
         if (suaraScannerAktif && res && res.siswa) {
           ucapkanPengumumanAbsensi(
             res.siswa.Nama_Lengkap,
@@ -932,120 +881,103 @@
         }).join('') || '<tr><td colspan="6" class="text-center text-muted py-3">Belum ada absensi hari ini</td></tr>';
       } catch (e) {}
     }
+
     // =========================================================================
-  // SUARA PENGUMUMAN ABSENSI & KONTROL TOMBOL ON/OFF (GOOGLE APPS SCRIPT)
-  // =========================================================================
-  window.suaraAbsensiAktif = true;
-  let lastAnnouncedKey = '';
-  let recentScanInitialized = false;
+    // SUARA PANTAUAN REALTIME (GOOGLE APPS SCRIPT)
+    // =========================================================================
+    window.suaraAbsensiAktif = true;
+    let lastAnnouncedKey = '';
+    let recentScanInitialized = false;
 
-  window.toggleSuaraGas = function() {
-    window.suaraAbsensiAktif = !window.suaraAbsensiAktif;
-    const btn = document.getElementById('btn-toggle-suara-gas');
-    if (btn) {
+    window.toggleSuaraGas = function() {
+      window.suaraAbsensiAktif = !window.suaraAbsensiAktif;
+      const btn = document.getElementById('btn-toggle-suara-gas');
+      if (btn) {
+        if (window.suaraAbsensiAktif) {
+          btn.innerHTML = '<i class="bi bi-volume-up-fill me-1"></i>Suara Pantauan: ON';
+          btn.className = 'btn btn-sm btn-primary fw-semibold px-3 py-1';
+        } else {
+          btn.innerHTML = '<i class="bi bi-volume-mute-fill me-1"></i>Suara Pantauan: OFF';
+          btn.className = 'btn btn-sm btn-outline-secondary fw-semibold px-3 py-1';
+        }
+      }
+
       if (window.suaraAbsensiAktif) {
-        btn.innerHTML = '<i class="bi bi-volume-up-fill me-1"></i>Suara Pantauan: ON';
-        btn.className = 'btn btn-sm btn-primary fw-semibold px-3 py-1';
-      } else {
-        btn.innerHTML = '<i class="bi bi-volume-mute-fill me-1"></i>Suara Pantauan: OFF';
-        btn.className = 'btn btn-sm btn-outline-secondary fw-semibold px-3 py-1';
+        ucapkanStatusAbsensi('Suara aktif', '', 'TES', '');
+      } else if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
       }
-    }
+    };
 
-    if (window.suaraAbsensiAktif) {
-      ucapkanStatusAbsensi('Suara pantauan aktif', '', 'Hadir', '');
-    } else if ('speechSynthesis' in window) {
+    function ucapkanStatusAbsensi(nama, kelas, status, jamPulang) {
+      if (!window.suaraAbsensiAktif || !('speechSynthesis' in window)) return;
+
       window.speechSynthesis.cancel();
-    }
-  };
 
-  function ucapkanStatusAbsensi(nama, kelas, status, jamPulang) {
-    if (!window.suaraAbsensiAktif || !('speechSynthesis' in window)) return;
+      const namaBersih = String(nama || '').trim();
+      const st = String(status || '').toUpperCase();
+      const pulangAda = jamPulang && jamPulang !== '-' && jamPulang !== '';
+      let kalimat = '';
 
-    window.speechSynthesis.cancel();
-
-    const namaBersih = String(nama || '').trim();
-    const kelasBersih = String(kelas || '')
-      .replace(/\./g, ' ')
-      .replace(/\bX\b/g, 'Sepuluh')
-      .replace(/\bXI\b/g, 'Sebelas')
-      .replace(/\bXII\b/g, 'Dua Belas')
-      .trim();
-
-    let kalimat = '';
-    const st = String(status || '').toLowerCase();
-    const pulangAda = jamPulang && jamPulang !== '-' && jamPulang !== '';
-
-    if (pulangAda) {
-      kalimat = `${namaBersih}, kelas ${kelasBersih}, absen pulang berhasil. Hati-hati di jalan.`;
-    } else if (st.includes('terlambat')) {
-      kalimat = `${namaBersih}, kelas ${kelasBersih}, hadir terlambat.`;
-    } else if (kelasBersih) {
-      kalimat = `${namaBersih}, kelas ${kelasBersih}, hadir.`;
-    } else {
-      kalimat = namaBersih;
-    }
-
-    const utterance = new SpeechSynthesisUtterance(kalimat);
-    utterance.lang = 'id-ID';
-    utterance.rate = 0.95;
-    utterance.pitch = 1.08;
-
-    const voices = window.speechSynthesis.getVoices();
-    const indoVoice = voices.find(v =>
-      v.name.toLowerCase().includes('google bahasa indonesia') ||
-      v.name.toLowerCase().includes('gadis') ||
-      v.lang.toLowerCase().includes('id')
-    );
-    if (indoVoice) utterance.voice = indoVoice;
-
-    window.speechSynthesis.speak(utterance);
-  }
-
-  document.addEventListener('DOMContentLoaded', () => {
-    const tbodyScan = document.getElementById('tbody-recent-scans');
-    if (!tbodyScan) return;
-
-    const observer = new MutationObserver(() => {
-      const firstRow = tbodyScan.querySelector('tr');
-      if (!firstRow) return;
-      const cells = firstRow.querySelectorAll('td');
-      if (cells.length < 6) return;
-
-      const nis = cells[0].textContent.trim();
-      const nama = cells[1].textContent.trim();
-      const kelas = cells[2].textContent.trim();
-      const jamDatang = cells[3].textContent.trim();
-      const jamPulang = cells[4].textContent.trim();
-      const status = cells[5].textContent.trim();
-
-      const currentKey = `${nis}|${jamDatang}|${jamPulang}|${status}`;
-
-      if (!recentScanInitialized) {
-        lastAnnouncedKey = currentKey;
-        recentScanInitialized = true;
-        return;
+      if (st === 'TES') {
+        kalimat = 'Suara aktif';
+      } else if (pulangAda) {
+        kalimat = 'Absensi sukses';
+      } else {
+        kalimat = `${namaBersih} hadir`;
       }
 
-      if (currentKey !== lastAnnouncedKey && nama) {
-        lastAnnouncedKey = currentKey;
-        ucapkanStatusAbsensi(nama, kelas, status, jamPulang);
-      }
+      const utterance = new SpeechSynthesisUtterance(kalimat);
+      utterance.lang = 'id-ID';
+      utterance.rate = 1.02;
+      utterance.pitch = 1.06;
+
+      const indoVoice = getFemaleIndonesianVoice();
+      if (indoVoice) utterance.voice = indoVoice;
+
+      window.speechSynthesis.speak(utterance);
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      const tbodyScan = document.getElementById('tbody-recent-scans');
+      if (!tbodyScan) return;
+
+      const observer = new MutationObserver(() => {
+        const firstRow = tbodyScan.querySelector('tr');
+        if (!firstRow) return;
+        const cells = firstRow.querySelectorAll('td');
+        if (cells.length < 6) return;
+
+        const nis = cells[0].textContent.trim();
+        const nama = cells[1].textContent.trim();
+        const kelas = cells[2].textContent.trim();
+        const jamDatang = cells[3].textContent.trim();
+        const jamPulang = cells[4].textContent.trim();
+        const status = cells[5].textContent.trim();
+
+        const currentKey = `${nis}|${jamDatang}|${jamPulang}|${status}`;
+
+        if (!recentScanInitialized) {
+          lastAnnouncedKey = currentKey;
+          recentScanInitialized = true;
+          return;
+        }
+
+        if (currentKey !== lastAnnouncedKey && nama) {
+          lastAnnouncedKey = currentKey;
+          ucapkanStatusAbsensi(nama, kelas, status, jamPulang);
+        }
+      });
+
+      observer.observe(tbodyScan, { childList: true, subtree: true });
+
+      setInterval(() => {
+        const secScan = document.getElementById('section-scan_qr');
+        if (secScan && !secScan.classList.contains('d-none') && typeof loadRecentScans === 'function') {
+          loadRecentScans();
+        }
+      }, 4000);
     });
-
-    observer.observe(tbodyScan, { childList: true, subtree: true });
-
-    setInterval(() => {
-      const secScan = document.getElementById('section-scan_qr');
-      if (secScan && !secScan.classList.contains('d-none') && typeof loadRecentScans === 'function') {
-        loadRecentScans();
-      }
-    }, 4000);
-  });
-
-  if ('speechSynthesis' in window) {
-    window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
-  }
   </script>
 </body>
 </html>
